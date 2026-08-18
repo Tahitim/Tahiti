@@ -45,7 +45,8 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   padding: 8px;
   border: 1px solid #c8c8d0;
   border-radius: 6px;
@@ -79,6 +80,24 @@ td {
   text-align: left;
   padding: 6px 8px;
   border-bottom: 1px solid #eee;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.tab {
+  background: #fff;
+  color: #4c5fd7;
+  border: 1px solid #c8c8d0;
+}
+
+.tab.active {
+  background: #4c5fd7;
+  color: #fff;
 }
 
 .muted {

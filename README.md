@@ -9,7 +9,9 @@ See `docs/architecture.md` for the full design and phase plan.
 
 ## Status
 
-Phase 1 (foundation) is implemented:
+Phases 1–2 are implemented.
+
+Phase 1 (foundation):
 
 - Core Postgres schema with result-integrity constraints enforced in the database
 - Password auth with JWT sessions and six roles (`super_admin`, `regional_officer`,
@@ -19,8 +21,30 @@ Phase 1 (foundation) is implemented:
 - Hash-chained, append-only audit log with a verification endpoint
 - Admin web UI: sign in, view regions/stations in scope, create polling stations
 
-Not yet implemented: voter register import/dedupe, nominations workflow, station result
-submission (incl. offline queue), tally aggregation, public results site.
+Phase 2 (register, nominations, results):
+
+- Voter register CSV import (`national_id,full_name,date_of_birth,station_code`) with peppered
+  hashing, national de-duplication, per-row error reporting and import provenance
+- Election lifecycle (`draft → nominations → frozen → open → tallying → published`), contests,
+  parties and candidate nominations; approval places a candidate on the ballot
+- Station result submission with per-ballot-option votes, officer verification (an officer
+  cannot verify their own submission) and corrections as superseding rows
+- Tally aggregation per contest with turnout, rejected ballots and stations-reporting counts
+- Admin UI tabs for the voter register, nominations and results/tallies
+
+Not yet implemented: offline result queue for stations, public results site.
+
+## API
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /voters/import`, `GET /voters/summary`, `GET /voters/imports` | register upload and aggregates |
+| `GET/POST /elections`, `POST /elections/:id/status` | election lifecycle |
+| `GET/POST /contests`, `GET/POST /parties` | ballot structure |
+| `GET/POST /candidates`, `POST /candidates/:id/decision` | nominations |
+| `GET/POST /results`, `POST /results/:id/verify` | station results |
+| `GET /tallies/:contestId` | contest tally |
+| `GET /audit`, `GET /audit/verify` | audit trail |
 
 ## Local setup
 
@@ -35,7 +59,9 @@ npm run dev:web           # admin UI on :5173 (proxies /api to :4000)
 ```
 
 Seeded dev accounts: `admin@example.org` (super admin), `officer@example.org` (regional
-officer), `clerk@example.org` (presiding officer), `auditor@example.org` (auditor).
+officer), `clerk@example.org` (presiding officer), `agent@example.org` (party agent),
+`auditor@example.org` (auditor). The seed also creates an open election with two stations and a
+two-candidate ballot so result entry can be tried immediately.
 
 ## Checks
 
@@ -54,4 +80,8 @@ npm run typecheck
 - `audit_log` rejects UPDATE and DELETE via rules, and each entry hashes the previous entry, so
   removal or modification of history is detectable with `GET /audit/verify`.
 - National IDs are stored only as an HMAC (peppered) hash, which still prevents duplicate voter
-  registration via a unique index.
+  registration via a unique index. The register is never exposed row-by-row over the API.
+- Per-option votes plus rejected ballots must equal the reported total cast for any result that
+  has left `draft`, enforced by a deferred constraint trigger.
+- Only verified results that nothing has superseded feed a tally, so a correction replaces the
+  figure it supersedes rather than adding to it.
